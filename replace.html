@@ -28,7 +28,6 @@
     gap: 18px;
     align-items: stretch;
   }
-  /* 左側大輸入框 */
   .main-box {
     flex: 1;
     min-height: 170px;
@@ -41,11 +40,10 @@
     background: #fff;
     font-family: inherit;
   }
-  .color-0 { color: #111111; } /* 最粗 (𝟖𝟖𝒍𝟖𝟖 這組) */
-  .color-1 { color: #d92626; } /* 粗 */
-  .color-2 { color: #1d4ed8; } /* 細 */
+  .color-0 { color: #111111; }
+  .color-1 { color: #d92626; }
+  .color-2 { color: #1d4ed8; }
 
-  /* 右側三個按鈕 */
   .right-btns {
     width: 140px;
     display: flex;
@@ -79,7 +77,6 @@
   }
   .act-btn:active .sq { background: #fff; }
 
-  /* 下方控制列 */
   .bottom-bar {
     margin-top: 22px;
     display: flex;
@@ -137,14 +134,13 @@
     <textarea id="box" class="main-box color-0" placeholder="直接在這裡打字，會立刻轉成 𝟖𝟖𝒍𝟖𝟖 字體..."></textarea>
 
     <div class="right-btns">
-      <button class="act-btn" id="btnDelOne"><span class="sq"></span>單刪</button>
-      <button class="act-btn" id="btnClear"><span class="sq"></span>全刪</button>
-      <button class="act-btn" id="btnCopy"><span class="sq"></span>全複製</button>
+      <button class="act-btn" id="btnDelOne" type="button"><span class="sq"></span>單刪</button>
+      <button class="act-btn" id="btnClear" type="button"><span class="sq"></span>全刪</button>
+      <button class="act-btn" id="btnCopy" type="button"><span class="sq"></span>全複製</button>
     </div>
   </div>
 
   <div class="bottom-bar">
-    <!-- 最粗(𝟖𝟖𝒍𝟖𝟖) / 粗 / 細 -->
     <div class="group" id="styleGroup">
       <div class="opt-a active" data-mode="0" title="最粗 (𝟖𝟖𝒍𝟖𝟖)">
         <span class="circle"></span>
@@ -160,11 +156,10 @@
       </div>
     </div>
 
-    <!-- 字級 12 / 16 / 18 -->
     <div class="group" id="sizeGroup">
-      <button class="size-btn" data-size="12">12</button>
-      <button class="size-btn active" data-size="16">16</button>
-      <button class="size-btn" data-size="18">18</button>
+      <button class="size-btn" data-size="12" type="button">12</button>
+      <button class="size-btn active" data-size="16" type="button">16</button>
+      <button class="size-btn" data-size="18" type="button">18</button>
     </div>
   </div>
 
@@ -174,21 +169,20 @@
 <script>
 const box = document.getElementById('box');
 const toast = document.getElementById('toast');
-let currentMode = 0; // 0: 𝟖𝟖𝒍𝟖𝟖 這組 (Serif Bold Italic), 1: Sans Bold Italic, 2: 細 Italic
-let historyStack = [];
+let currentMode = 0;
 
-// 反向映射表，方便三種字體隨時互轉
 const REV_MAP = new Map();
 const RANGES = [
-  [0x1D468, 65, 26], // Serif Bold Italic A-Z (𝑨-𝒁)
-  [0x1D482, 97, 26], // Serif Bold Italic a-z (𝒂-𝒛)
-  [0x1D7CE, 48, 10], // Bold Digits 0-9 (𝟎-𝟗)
-  [0x1D63C, 65, 26], // Sans Bold Italic A-Z (𝘼-𝙕)
-  [0x1D656, 97, 26], // Sans Bold Italic a-z (𝙖-𝙯)
-  [0x1D7EC, 48, 10], // Sans Bold Digits 0-9 (𝟬-𝟵)
-  [0x1D434, 65, 26], // Italic A-Z (𝐴-𝑍)
-  [0x1D44E, 97, 26], // Italic a-z (𝑎-𝑧)
+  [0x1D468, 65, 26], // 𝑨-𝒁
+  [0x1D482, 97, 26], // 𝒂-𝒛
+  [0x1D7CE, 48, 10], // 𝟎-𝟗
+  [0x1D63C, 65, 26], // 𝘼-𝙕
+  [0x1D656, 97, 26], // 𝙖-𝙯
+  [0x1D7EC, 48, 10], // 𝟬-𝟵
+  [0x1D434, 65, 26], // 𝐴-𝑍
+  [0x1D44E, 97, 26], // 𝑎-𝑧
 ];
+
 for (const [uStart, aStart, len] of RANGES) {
   for (let i = 0; i < len; i++) {
     REV_MAP.set(String.fromCodePoint(uStart + i), String.fromCharCode(aStart + i));
@@ -197,9 +191,9 @@ for (const [uStart, aStart, len] of RANGES) {
 REV_MAP.set('\u210E', 'h');
 
 const MODES = [
-  { upper: 0x1D468, lower: 0x1D482, digit: 0x1D7CE, ex: {} },              // 0: 𝟖𝟖𝒍𝟖𝟖 這組
-  { upper: 0x1D63C, lower: 0x1D656, digit: 0x1D7EC, ex: {} },              // 1: 無襯線粗斜體
-  { upper: 0x1D434, lower: 0x1D44E, digit: null,    ex: { 'h': 0x210E } }  // 2: 細斜體
+  { upper: 0x1D468, lower: 0x1D482, digit: 0x1D7CE, ex: {} },
+  { upper: 0x1D63C, lower: 0x1D656, digit: 0x1D7EC, ex: {} },
+  { upper: 0x1D434, lower: 0x1D44E, digit: null,    ex: { 'h': 0x210E } }
 ];
 
 function toPlain(str) {
@@ -222,4 +216,81 @@ function convert(str, mode) {
       out += String.fromCodePoint(cfg.upper + (code - 65));
     } else if (code >= 97 && code <= 122) {
       out += String.fromCodePoint(cfg.lower + (code - 97));
-    } else if
+    } else if (code >= 48 && code <= 57 && cfg.digit) {
+      out += String.fromCodePoint(cfg.digit + (code - 48));
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+function showMsg(msg) {
+  toast.textContent = msg;
+  clearTimeout(showMsg._t);
+  showMsg._t = setTimeout(() => { toast.textContent = ''; }, 1800);
+}
+
+function syncBox() {
+  const next = convert(box.value, currentMode);
+  if (box.value !== next) {
+    const pos = box.selectionStart;
+    box.value = next;
+    if (typeof pos === 'number') {
+      box.setSelectionRange(box.value.length, box.value.length);
+    }
+  }
+}
+
+box.addEventListener('input', syncBox);
+box.addEventListener('keyup', syncBox);
+
+document.querySelectorAll('#styleGroup .opt-a').forEach(el => {
+  el.addEventListener('click', () => {
+    currentMode = Number(el.dataset.mode);
+    document.querySelectorAll('#styleGroup .opt-a').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    box.className = 'main-box color-' + currentMode;
+    box.value = convert(box.value, currentMode);
+    box.focus();
+  });
+});
+
+document.querySelectorAll('#sizeGroup .size-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#sizeGroup .size-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    box.style.fontSize = btn.dataset.size + 'px';
+    box.focus();
+  });
+});
+
+document.getElementById('btnDelOne').addEventListener('click', () => {
+  const arr = Array.from(box.value);
+  arr.pop();
+  box.value = arr.join('');
+  box.focus();
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  box.value = '';
+  box.focus();
+  showMsg('已全部清空');
+});
+
+document.getElementById('btnCopy').addEventListener('click', async () => {
+  if (!box.value) return;
+  try {
+    await navigator.clipboard.writeText(box.value);
+    showMsg('已複製：' + box.value);
+  } catch (e) {
+    box.select();
+    document.execCommand('copy');
+    showMsg('已複製：' + box.value);
+  }
+});
+
+box.value = convert('88l88  GitHub 1234567890', 0);
+</script>
+</body>
+</html>
