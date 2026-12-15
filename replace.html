@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="b1.png">
+<link rel="apple-touch-icon" href="b1.png">
+<title>Unicode 轉換輸入框</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px;
+    background: #f5f6f8;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #111;
+  }
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+  }
+  .top-row {
+    display: flex;
+    gap: 18px;
+    align-items: stretch;
+  }
+  /* 左側大輸入框 */
+  .main-box {
+    flex: 1;
+    min-height: 170px;
+    border: 3px solid #111;
+    padding: 14px 16px;
+    font-size: 16px;
+    line-height: 1.6;
+    outline: none;
+    resize: none;
+    background: #fff;
+    font-family: inherit;
+  }
+  .color-0 { color: #111111; } /* 最粗 (𝟖𝟖𝒍𝟖𝟖 這組) */
+  .color-1 { color: #d92626; } /* 粗 */
+  .color-2 { color: #1d4ed8; } /* 細 */
+
+  /* 右側三個按鈕 */
+  .right-btns {
+    width: 140px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .act-btn {
+    flex: 1;
+    border: 2px solid #111;
+    background: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 14px;
+    gap: 10px;
+  }
+  .act-btn:active {
+    background: #111;
+    color: #fff;
+  }
+  .sq {
+    width: 14px;
+    height: 14px;
+    background: #111;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .act-btn:active .sq { background: #fff; }
+
+  /* 下方控制列 */
+  .bottom-bar {
+    margin-top: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 28px;
+  }
+  .group {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .opt-a {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 22px;
+    user-select: none;
+  }
+  .circle {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid #111;
+    display: inline-block;
+  }
+  .opt-a.active .circle {
+    background: #111;
+  }
+  .size-btn {
+    border: 2px solid #111;
+    background: #fff;
+    padding: 4px 16px;
+    font-size: 20px;
+    cursor: pointer;
+  }
+  .size-btn.active {
+    background: #111;
+    color: #fff;
+    font-weight: 700;
+  }
+  .toast {
+    margin-top: 12px;
+    height: 20px;
+    font-size: 14px;
+    color: #059669;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="top-row">
+    <textarea id="box" class="main-box color-0" placeholder="直接在這裡打字，會立刻轉成 𝟖𝟖𝒍𝟖𝟖 字體..."></textarea>
+
+    <div class="right-btns">
+      <button class="act-btn" id="btnDelOne"><span class="sq"></span>單刪</button>
+      <button class="act-btn" id="btnClear"><span class="sq"></span>全刪</button>
+      <button class="act-btn" id="btnCopy"><span class="sq"></span>全複製</button>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <!-- 最粗(𝟖𝟖𝒍𝟖𝟖) / 粗 / 細 -->
+    <div class="group" id="styleGroup">
+      <div class="opt-a active" data-mode="0" title="最粗 (𝟖𝟖𝒍𝟖𝟖)">
+        <span class="circle"></span>
+        <span style="color:#111;font-weight:900;font-style:italic;">𝑨</span>
+      </div>
+      <div class="opt-a" data-mode="1" title="粗">
+        <span class="circle"></span>
+        <span style="color:#d92626;font-weight:700;font-style:italic;">𝘼</span>
+      </div>
+      <div class="opt-a" data-mode="2" title="細">
+        <span class="circle"></span>
+        <span style="color:#1d4ed8;font-style:italic;">𝐴</span>
+      </div>
+    </div>
+
+    <!-- 字級 12 / 16 / 18 -->
+    <div class="group" id="sizeGroup">
+      <button class="size-btn" data-size="12">12</button>
+      <button class="size-btn active" data-size="16">16</button>
+      <button class="size-btn" data-size="18">18</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const box = document.getElementById('box');
+const toast = document.getElementById('toast');
+let currentMode = 0; // 0: 𝟖𝟖𝒍𝟖𝟖 這組 (Serif Bold Italic), 1: Sans Bold Italic, 2: 細 Italic
+let historyStack = [];
+
+// 反向映射表，方便三種字體隨時互轉
+const REV_MAP = new Map();
+const RANGES = [
+  [0x1D468, 65, 26], // Serif Bold Italic A-Z (𝑨-𝒁)
+  [0x1D482, 97, 26], // Serif Bold Italic a-z (𝒂-𝒛)
+  [0x1D7CE, 48, 10], // Bold Digits 0-9 (𝟎-𝟗)
+  [0x1D63C, 65, 26], // Sans Bold Italic A-Z (𝘼-𝙕)
+  [0x1D656, 97, 26], // Sans Bold Italic a-z (𝙖-𝙯)
+  [0x1D7EC, 48, 10], // Sans Bold Digits 0-9 (𝟬-𝟵)
+  [0x1D434, 65, 26], // Italic A-Z (𝐴-𝑍)
+  [0x1D44E, 97, 26], // Italic a-z (𝑎-𝑧)
+];
+for (const [uStart, aStart, len] of RANGES) {
+  for (let i = 0; i < len; i++) {
+    REV_MAP.set(String.fromCodePoint(uStart + i), String.fromCharCode(aStart + i));
+  }
+}
+REV_MAP.set('\u210E', 'h');
+
+const MODES = [
+  { upper: 0x1D468, lower: 0x1D482, digit: 0x1D7CE, ex: {} },              // 0: 𝟖𝟖𝒍𝟖𝟖 這組
+  { upper: 0x1D63C, lower: 0x1D656, digit: 0x1D7EC, ex: {} },              // 1: 無襯線粗斜體
+  { upper: 0x1D434, lower: 0x1D44E, digit: null,    ex: { 'h': 0x210E } }  // 2: 細斜體
+];
+
+function toPlain(str) {
+  let out = '';
+  for (const ch of str) {
+    out += REV_MAP.get(ch) || ch;
+  }
+  return out;
+}
+
+function convert(str, mode) {
+  const plain = toPlain(str);
+  const cfg = MODES[mode];
+  let out = '';
+  for (const ch of plain) {
+    const code = ch.codePointAt(0);
+    if (cfg.ex[ch]) {
+      out += String.fromCodePoint(cfg.ex[ch]);
+    } else if (code >= 65 && code <= 90) {
+      out += String.fromCodePoint(cfg.upper + (code - 65));
+    } else if (code >= 97 && code <= 122) {
+      out += String.fromCodePoint(cfg.lower + (code - 97));
+    } else if
